@@ -62,6 +62,19 @@ function pulse(){document.querySelectorAll('.booking').forEach(()=>{});if($('sta
 // Dynamic Special Events: event details and sessions are read from Supabase.
 let publishedEvents=[];let selectedEvent=null;
 function eventMoney(v){return '฿'+Number(v||0).toLocaleString('th-TH')}
+function eventLocalized(e,field){
+  if(currentLang!=='en')return e?.[field]||'';
+  const translations={
+    'candle-painting':{
+      description:'A candle-painting workshop where you can paint two candles and decorate a wooden candle holder in your own style. Create festive Christmas designs, from Christmas trees and bows to other cute decorations.',
+      activity_method:'🎨 Candle Painting Workshop Steps\\n\\nChoose 2 candles → Select your colors and designs → Paint your candles → Decorate your wooden candle holder → Let your artwork dry → Pack your creations to take home.\\n\\n✨ No drawing or painting experience is needed. Create something uniquely yours!',
+      included_items:'What’s Included\\n\\n- 2 candles to paint\\n- 1 wooden candle holder to decorate\\n- Paints and all materials needed for the workshop\\n- A gift bag to take your creations home',
+      location_details:'Once a Week',
+      duration_details:'1–2 hours'
+    }
+  };
+  return translations[e?.slug]?.[field]||e?.[field]||'';
+}
 function eventDateLabel(d){return new Date(d+'T12:00:00').toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 async function loadSpecialEvents(){
   const root=$('eventCards');root.innerHTML='';
@@ -73,7 +86,7 @@ async function loadSpecialEvents(){
     publishedEvents.forEach(e=>{
       const card=document.createElement('button');card.type='button';card.className='activity';card.dataset.eventCard=e.id;
       const icon=e.cover_url?`<img src="${escapeHtml(e.cover_url)}" alt="" style="width:50px;height:50px;object-fit:cover;border-radius:50%">`:'<span class="art">🕯️</span>';
-      card.innerHTML=`${icon}<span><strong>${escapeHtml(e.title)}</strong><small>${escapeHtml(e.description||'Special Workshop')}</small><small>กดเพื่อดูรายละเอียดกิจกรรม</small><span class="price">${eventMoney(e.price_per_person)} / คน · ${e.deposit_per_person==null?'ยังไม่กำหนดมัดจำ':'มัดจำ '+eventMoney(e.deposit_per_person)+' / คน'}</span></span>`;
+      card.innerHTML=`${icon}<span><strong>${escapeHtml(e.title)}</strong><small>${escapeHtml(eventLocalized(e,'description')||'Special Workshop')}</small><small>${currentLang==='en'?'Select to view activity details':'กดเพื่อดูรายละเอียดกิจกรรม'}</small><span class="price">${eventMoney(e.price_per_person)} / ${currentLang==='en'?'person':'คน'} · ${e.deposit_per_person==null?(currentLang==='en'?'No deposit set':'ยังไม่กำหนดมัดจำ'):(currentLang==='en'?'Deposit ':'มัดจำ ')+eventMoney(e.deposit_per_person)+' / '+(currentLang==='en'?'person':'คน')}</span></span>`;
       card.addEventListener('click',()=>selectEventCard(e.id,card));list.appendChild(card);
     });
     root.innerHTML=publishedEvents.length?'โหลด Event แล้ว':'ยังไม่มี Special Event ที่เปิดรับจอง';
@@ -86,13 +99,13 @@ function selectEventCard(id,card){
   chosen=null;slotChosen=null;document.querySelectorAll('.activity').forEach(x=>x.classList.toggle('selected',x===card));
   $('activityDetail').classList.add('hidden');$('eventDetailPanel').classList.remove('hidden');
   $('eventDetailTitle').textContent=ev.title;$('eventDetailSubtitle').textContent=ev.slug;
-  $('eventDetailDescription').textContent=ev.description||'กิจกรรมพิเศษจาก Once a Week';
-  $('eventActivityMethod').textContent=ev.activity_method||'รายละเอียดจะประกาศเพิ่มเติม';
-  $('eventIncludedItems').textContent=ev.included_items||'รายละเอียดจะประกาศเพิ่มเติม';
-  $('eventLocationDetails').textContent=ev.location_details||'Once a Week, Hat Yai';
-  $('eventDurationDetails').textContent=ev.duration_details||Math.round(Number(ev.duration_minutes||120)/60*10)/10+' ชั่วโมง';
+  $('eventDetailDescription').textContent=eventLocalized(ev,'description')||(currentLang==='en'?'A special workshop by Once a Week':'กิจกรรมพิเศษจาก Once a Week');
+  $('eventActivityMethod').textContent=eventLocalized(ev,'activity_method')||(currentLang==='en'?'Details coming soon':'รายละเอียดจะประกาศเพิ่มเติม');
+  $('eventIncludedItems').textContent=eventLocalized(ev,'included_items')||(currentLang==='en'?'Details coming soon':'รายละเอียดจะประกาศเพิ่มเติม');
+  $('eventLocationDetails').textContent=eventLocalized(ev,'location_details')||(currentLang==='en'?'Once a Week, Hat Yai':'Once a Week, Hat Yai');
+  $('eventDurationDetails').textContent=eventLocalized(ev,'duration_details')||(currentLang==='en'?Math.round(Number(ev.duration_minutes||120)/60*10)/10+' hours':Math.round(Number(ev.duration_minutes||120)/60*10)/10+' ชั่วโมง');
   $('eventDetailPrice').textContent=eventMoney(ev.price_per_person)+' / คน';
-  $('eventDetailDeposit').textContent=ev.deposit_per_person==null?'ยังไม่กำหนดเงินมัดจำ':'มัดจำ '+eventMoney(ev.deposit_per_person)+' / คน';
+  $('eventDetailDeposit').textContent=ev.deposit_per_person==null?(currentLang==='en'?'No deposit set':'ยังไม่กำหนดเงินมัดจำ'):(currentLang==='en'?'Deposit ':'มัดจำ ')+eventMoney(ev.deposit_per_person)+' / '+(currentLang==='en'?'person':'คน');
   $('eventDetailChoose').disabled=false;
   $('next2').disabled=true;
   $('eventDetailPanel').scrollIntoView({behavior:'smooth',block:'start'});
@@ -105,7 +118,7 @@ async function openEventBooking(id){
   if(!panel||!bookingStep) throw new Error('ไม่พบพื้นที่แสดงหน้าจอง Event');
   bookingStep.appendChild(panel);
   panel.classList.remove('hidden');
-  $('eventBookingTitle').textContent=selectedEvent.title;$('eventBookingDescription').textContent=selectedEvent.description||'';$('eventResult').classList.remove('show');$('eventDate').innerHTML='<option value="">กำลังโหลดรอบ...</option>';panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});try{await supabaseClient.rpc('expire_pending_event_bookings');const {data,error}=await supabaseClient.from('event_sessions').select('id,session_date,start_time,end_time,capacity,booked_seats,status').eq('event_id',id).eq('status','open').gte('session_date',isoToday()).order('session_date').order('start_time');if(error)throw error;const sessions=data||[];$('eventDate').innerHTML='<option value="">เลือกวันที่และเวลา</option>'+sessions.map(s=>{const remaining=Math.max(0,Number(s.capacity)-Number(s.booked_seats));const isFull=remaining<1;const label=`${eventDateLabel(s.session_date)} · ${String(s.start_time).slice(0,5)}–${String(s.end_time).slice(0,5)} น. · ${isFull?'FULL':`เหลือ ${remaining} ที่`}`;return `<option value="${s.id}" data-price="${selectedEvent.price_per_person}" data-capacity="${remaining}" ${isFull?'disabled':''}>${label}</option>`;}).join('');if(!sessions.length)$('eventDate').innerHTML='<option value="">ยังไม่มีรอบที่เปิดจอง</option>';updateEventSummary();}catch(err){console.error(err);$('eventDate').innerHTML='<option value="">โหลดรอบไม่สำเร็จ</option>';}}
+  $('eventBookingTitle').textContent=selectedEvent.title;$('eventBookingDescription').textContent=eventLocalized(selectedEvent,'description');$('eventResult').classList.remove('show');$('eventDate').innerHTML='<option value="">กำลังโหลดรอบ...</option>';panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});try{await supabaseClient.rpc('expire_pending_event_bookings');const {data,error}=await supabaseClient.from('event_sessions').select('id,session_date,start_time,end_time,capacity,booked_seats,status').eq('event_id',id).eq('status','open').gte('session_date',isoToday()).order('session_date').order('start_time');if(error)throw error;const sessions=data||[];$('eventDate').innerHTML='<option value="">เลือกวันที่และเวลา</option>'+sessions.map(s=>{const remaining=Math.max(0,Number(s.capacity)-Number(s.booked_seats));const isFull=remaining<1;const label=`${eventDateLabel(s.session_date)} · ${String(s.start_time).slice(0,5)}–${String(s.end_time).slice(0,5)} น. · ${isFull?'FULL':`เหลือ ${remaining} ที่`}`;return `<option value="${s.id}" data-price="${selectedEvent.price_per_person}" data-capacity="${remaining}" ${isFull?'disabled':''}>${label}</option>`;}).join('');if(!sessions.length)$('eventDate').innerHTML='<option value="">ยังไม่มีรอบที่เปิดจอง</option>';updateEventSummary();}catch(err){console.error(err);$('eventDate').innerHTML='<option value="">โหลดรอบไม่สำเร็จ</option>';}}
 // Robust delegated click handler for the Event booking CTA.
 document.addEventListener('click',async function(event){
   const button=event.target.closest('#eventDetailChoose');
